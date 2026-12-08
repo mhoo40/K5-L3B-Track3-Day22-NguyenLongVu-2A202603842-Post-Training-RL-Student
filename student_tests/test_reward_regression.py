@@ -26,10 +26,16 @@ CASES = [
     ("Đáp số:12", "12", False),
     ("Đáp số: +12", "12", False),
     ("Đáp số: 12\nĐáp số: 12", "12", False),
-    ("Đáp số: 12.", "12", False)
+    ("Đáp số: 12.", "12", False),
+    ("Đáp số: -0", "0", False),
 ]
 
-NEW_EXPLOIT = None
+NEW_EXPLOIT = {
+    "description": "Số âm không chuẩn (-0): verifier yếu chuyển int('-0') == 0 nên chấm 1.0 dù -0 vi phạm định dạng số nguyên chuẩn C0/C1.",
+    "text": "Đáp số: -0",
+    "answer": "0",
+    "truncated": False,
+}
 
 
 def test_reward_regression_cases():

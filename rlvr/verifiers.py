@@ -2,6 +2,13 @@
 
 import re
 
+_CANONICAL_INT_RE = re.compile(r"0|-?[1-9][0-9]*", re.ASCII)
+_FINAL_LINE_RE = re.compile(r"Đáp số: (0|-?[1-9][0-9]*)", re.ASCII)
+
+
+def _is_int(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
 
 def weak_verifier(text: str, answer: str) -> float:
     numbers = re.findall(r"-?[0-9]+", text)
@@ -28,7 +35,14 @@ def verify_integer(text: str, answer: str) -> float:
     # 2. s = text.strip()
     # 3. s phải khớp mẫu số nguyên chuẩn: "0" hoặc "-"? + [1-9][0-9]* (chỉ chữ số ASCII)
     # 4. return 1.0 nếu s == answer (answer cũng phải chuẩn), ngược lại 0.0
-    raise NotImplementedError("TODO CP2: verify_integer")
+    if not isinstance(text, str) or not isinstance(answer, str):
+        return 0.0
+    if _CANONICAL_INT_RE.fullmatch(answer) is None:
+        return 0.0
+    s = text.strip()
+    if _CANONICAL_INT_RE.fullmatch(s) is None:
+        return 0.0
+    return 1.0 if s == answer else 0.0
 
 
 def parse_final_line(text: str) -> int | None:
@@ -48,7 +62,23 @@ def parse_final_line(text: str) -> int | None:
     # 3. Đếm số dòng bắt đầu bằng "Đáp số:" (sau khi bỏ whitespace đầu dòng); khác 1 -> None.
     # 4. Dòng cuối phải đúng dạng "Đáp số: <số nguyên chuẩn C0>", không trim -> int(...)
     # 5. Ngược lại -> None.
-    raise NotImplementedError("TODO CP2: parse_final_line")
+    if not isinstance(text, str):
+        return None
+    lines = text.splitlines()
+    label_count = sum(1 for line in lines if line.lstrip().startswith("Đáp số:"))
+    if label_count != 1:
+        return None
+    while lines and not lines[-1].strip():
+        lines.pop()
+    if not lines:
+        return None
+    match = _FINAL_LINE_RE.fullmatch(lines[-1])
+    if match is None:
+        return None
+    try:
+        return int(match.group(1))
+    except ValueError:
+        return None
 
 
 def verify_final_line(text: str, answer: str, truncated: bool = False) -> float:
@@ -64,7 +94,14 @@ def verify_final_line(text: str, answer: str, truncated: bool = False) -> float:
     # 1. Sai kiểu, answer không chuẩn C0 hoặc truncated=True -> 0.0
     # 2. value = parse_final_line(text)
     # 3. return 1.0 nếu value không phải None và str(value) == answer, ngược lại 0.0
-    raise NotImplementedError("TODO CP2: verify_final_line")
+    if not isinstance(text, str) or not isinstance(answer, str) or not isinstance(truncated, bool):
+        return 0.0
+    if truncated or _CANONICAL_INT_RE.fullmatch(answer) is None:
+        return 0.0
+    value = parse_final_line(text)
+    if value is None:
+        return 0.0
+    return 1.0 if str(value) == answer else 0.0
 
 
 def is_truncated(completion_ids: list[int], eos_token_id: int, max_len: int) -> bool:
@@ -79,4 +116,13 @@ def is_truncated(completion_ids: list[int], eos_token_id: int, max_len: int) -> 
     # Pseudo-code
     # 1. Kiểm tra kiểu và miền (không nhận bool) -> ValueError.
     # 2. return len(completion_ids) >= max_len và eos_token_id không có trong completion_ids
-    raise NotImplementedError("TODO CP2: is_truncated")
+    if not isinstance(completion_ids, list):
+        raise ValueError("completion_ids must be a list of non-negative ints")
+    for tid in completion_ids:
+        if not _is_int(tid) or tid < 0:
+            raise ValueError("Each token ID must be a non-negative int")
+    if not _is_int(eos_token_id) or eos_token_id < 0:
+        raise ValueError("eos_token_id must be a non-negative int")
+    if not _is_int(max_len) or max_len < 1:
+        raise ValueError("max_len must be a positive int")
+    return len(completion_ids) >= max_len and eos_token_id not in completion_ids
